@@ -1,0 +1,470 @@
+# Leaf2Loci — Ramularia AI-vs-visual GWAS configuration
+
+#
+# All paths are relative to Leaf2Loci/.
+# No analysis script should contain machine-specific absolute paths.
+
+project:
+  name: ramularia_ai_visual_gwas
+  analysis_year: 2025
+  disease: ramularia
+  reference_genome: Morex_v3
+
+# Canonical paths
+
+paths:
+
+  images_data_dir: data/images
+  patches_2025: data/images/patches_2025
+  stitched_predictions_2025: data/images/stitched_predictions_2025_validated
+  training_padding_geometry_2025: data/images/training_leaf_padding_geometry_2025.csv
+  segmentation_inference: external/BarleyDiseaseSegmentation/scripts/inference_unlabelled_ram2025.py
+  leaf_extractor: scripts/phenotyping/extract_leaf_values.py
+  phenotype_data_dir: data/phenotypes
+  genotype_data_dir: data/genotypes
+  annotation_data_dir: data/annotation
+  literature_data_dir: data/literature
+
+  leaf_phenotypes_2025:
+    data/phenotypes/ramularia_leaf_level_primary_data_2025.csv
+
+  visual_scores_2025:
+    data/phenotypes/visual_scores_2025.csv
+
+  chip_data:
+    data/genotypes/Genotype_data.xlsx
+
+  morex_v3_snp_positions:
+    data/genotypes/SNPPositions_50k_on_MorexV3.xlsx
+
+  permgwas_root:
+    external/permGWAS
+
+  permgwas_entrypoint:
+    external/permGWAS/permGWAS.py
+
+  morex_v3_gff3:
+    data/annotation/Hv_Morex.pgsb.Jul2020.gff3
+
+  gene_rulebook: data/annotation/Leaf2Loci_Ramularia_Rulebook.xlsx
+
+  gene_aliases:
+    data/annotation/primary_candidate_gene_aliases_raw.csv
+
+  literature_reference:
+    data/literature/Leaf2Loci_Literature_Identifiers.xlsx
+
+  # Configuration aliases used by analysis scripts.
+  annotation_gff3: data/annotation/Hv_Morex.pgsb.Jul2020.gff3
+  candidate_gene_results: results/11_candidate_genes
+
+  results_root: results
+
+  phenotype_results:
+    results/01_phenotypes
+
+  genotype_prepare_results:
+    results/02_genotype_preparation
+
+  genotype_qc_results:
+    results/03_genotype_qc
+
+  final_genotype_results:
+    results/04_final_genotypes
+
+  analysis_input_results:
+    results/05_analysis_inputs
+
+  gwas_results:
+    results/06_gwas
+
+  gwas_qc_results:
+    results/07_gwas_qc
+
+  locus_results:
+    results/08_loci
+
+  overlap_results:
+    results/09_overlap
+
+  effect_results:
+    results/10_same_snp_effects
+
+  gene_results:
+    results/11_candidate_genes
+
+  literature_results:
+    results/12_literature_support
+
+  heritability_results:
+    results/13_snp_heritability
+
+  genetic_correlation_results:
+    results/14_genetic_correlation
+
+  figure_results:
+    results/15_figures
+
+  genomewide_concordance_results: results/10b_genomewide_concordance
+  union_lead_results: results/10c_union_lead_effects
+  alias_results: results/11_candidate_genes/aliases
+  functional_annotation_results: results/11_candidate_genes/functional_annotation
+  prioritisation_results: results/12_literature_support/candidate_prioritisation
+  gemma_input_results: results/13_snp_heritability/gemma_inputs
+  supplementary_results:
+    results/16_supplementary
+
+  grm_only_results_root:
+    results/grm_only
+
+  grm_only_locus_results:
+    results/grm_only/08_loci
+
+  grm_only_overlap_results:
+    results/grm_only/09_overlap
+
+  grm_only_effect_results:
+    results/grm_only/10_same_snp_effects
+
+  grm_only_gene_results:
+    results/grm_only/11_candidate_genes
+
+  grm_only_literature_results:
+    results/grm_only/12_literature_support
+
+  pre_qc_plink_prefix:
+    results/02_genotype_preparation/barley_pre_qc
+
+  after_sample_qc_plink_prefix:
+    results/03_genotype_qc/barley_after_sample_qc
+
+  final_plink_prefix:
+    results/04_final_genotypes/barley_population_morexV3
+
+  final_h5:
+    results/04_final_genotypes/barley_population_morexV3.h5
+
+  final_samples:
+    results/04_final_genotypes/final_samples.csv
+
+  final_markers:
+    results/04_final_genotypes/final_markers.csv
+
+  initial_phenotypes: results/01_phenotypes/phenotypes_2025_raw.csv
+  final_phenotypes:
+    results/05_analysis_inputs/phenotypes_2025.csv
+
+  final_sample_metadata:
+    results/05_analysis_inputs/sample_metadata_2025.csv
+
+# Phenotype construction
+
+phenotypes:
+
+  ai:
+    leaf_value_column: ramularia_pct_raw
+    genotype_column: genotype_id
+    aggregation: median
+    output_name_raw: ramularia_ai_median_2025
+    output_name_boxcox: ramularia_ai_median_boxcox_2025
+
+  visual:
+    sample_id_column: sample_id
+    genotype_column: genotype_id
+    score_column: visual_score
+    output_name_raw: ramularia_visual_midpoint_pct_2025
+    output_name_boxcox: ramularia_visual_midpoint_pct_boxcox_2025
+
+    midpoint_scale:
+      0: [0.0, 0.0]
+      1: [0.0, 0.0]
+      2: [0.0, 2.0]
+      3: [2.0, 5.0]
+      4: [5.0, 8.0]
+      5: [8.0, 14.0]
+      6: [14.0, 22.0]
+      7: [22.0, 37.0]
+      8: [37.0, 61.0]
+      9: [61.0, 100.0]
+
+# Connected F6 RIL population
+
+population:
+
+  parent_samples:
+    B2023009-00004: Sunshine
+    B2023009-00031: Focus
+    B2023009-00101: IPZ_24727
+
+  shared_parent_id: B2023009-00101
+  focus_parent_id: B2023009-00031
+  sunshine_parent_id: B2023009-00004
+
+  split_sample_number: 111
+
+  cross_labels:
+    focus: Focus_x_IPZ24727
+    sunshine: Sunshine_x_IPZ24727
+
+  known_failed_samples:
+    B2023009-00051: known_failed_sample
+
+# Phenotype transformation
+
+transformation:
+  method: boxcox
+  offset: 1.0
+  fit_on_final_gwas_samples_only: true
+
+# Genotype preparation and QC
+
+genotype_qc:
+  preserve_failed_calls_as_missing: true
+
+  allele_0_reference: offspring_major_allele
+
+  relaxed_snp_missingness: 0.20
+  interim_snp_missingness: 0.05
+
+  sample_missingness:
+    warning: 0.02
+    removal: 0.05
+
+  residual_heterozygosity:
+    warning: 0.05
+    removal: 0.10
+
+  ld_pruning:
+    window_snps: 50
+    step_snps: 5
+    r2: 0.20
+    minimum_pruned_snps: 100
+
+  near_duplicate:
+    warning_concordance: 0.99
+    automatic_removal_concordance: 0.999
+    minimum_compared_snps: 1000
+
+  final_marker_filter:
+    require_zero_missing_calls: true
+    remove_invariant_markers: true
+    imputation: none
+
+# Primary GWAS model
+
+gwas:
+  engine: permGWAS
+  model: LMM
+  kinship: GRM
+
+  fixed_covariates:
+    - cross_membership
+
+  sensitivity_model:
+    fixed_covariates: []
+
+  maf_threshold: 0.0
+
+  significance:
+    method: bonferroni
+    alpha: 0.05
+    calculate_from_analyzed_marker_count: true
+
+# GWAS QC and MAC robustness
+
+gwas_qc:
+  calculate_lambda_gc: true
+  save_qq_plots: true
+  compare_primary_vs_sensitivity: true
+
+  bonferroni_alpha: 0.05
+
+  mac_thresholds:
+    - 5
+    - 10
+
+  plot_dpi: 300
+  chromosome_gap_bp: 10000000
+
+# Locus definition
+
+loci:
+
+  clumping:
+    p1_source: bonferroni
+    p2: 1.0
+    r2: 0.5
+    window_kb: 5000
+
+  raw_boxcox_pairing:
+    require_same_lead_or_interval_overlap: true
+    minimum_overlap_fraction_smaller_interval: 0.50
+    require_direction_compatibility: true
+
+# AI-vs-Visual locus overlap
+
+locus_overlap:
+
+  primary_rule:
+    same_lead_allowed: true
+    minimum_overlap_fraction_smaller_interval: 0.50
+
+  sensitivity_rules:
+    - id: same_lead_only
+      mode: same_lead_only
+    - id: overlap_75pct
+      mode: fraction
+      minimum_overlap_fraction_smaller_interval: 0.75
+    - id: overlap_50pct
+      mode: fraction
+      minimum_overlap_fraction_smaller_interval: 0.50
+    - id: overlap_25pct
+      mode: fraction
+      minimum_overlap_fraction_smaller_interval: 0.25
+    - id: any_interval_overlap
+      mode: any_overlap
+
+  one_to_one_matching:
+    method: maximum_cardinality_bipartite_matching
+
+# Marker-space overlap permutation
+
+marker_space_permutation:
+  n_permutations: 10000
+  seed: 20260807
+
+  null_model:
+    method: chromosome_wise_circular_shift
+    permutation_space: ordered_markers_in_final_bim
+
+  test:
+    primary_tail: greater
+    report_two_sided: true
+
+# Same-SNP effect comparison
+
+same_snp_effects:
+  reciprocal_lead_testing: true
+  require_same_sign_for_concordance: true
+
+  primary_model:
+    kinship: GRM
+    fixed_covariates:
+      - cross_membership
+
+  sensitivity_model:
+    kinship: GRM
+    fixed_covariates: []
+
+# Candidate genes
+
+candidate_genes:
+  annotation_reference: Morex_v3
+  positional_window_bp: 50000
+
+# SNP heritability
+
+snp_heritability:
+  engine: GEMMA
+  model: univariate_LMM
+  estimate: PVE
+  report_standard_error: true
+  report_wald_95ci: true
+
+  primary_model:
+    kinship: GRM
+    fixed_covariates:
+      - cross_membership
+
+  sensitivity_model:
+    kinship: GRM
+    fixed_covariates: []
+
+# Genetic correlation
+
+genetic_correlation:
+  engine: GEMMA
+  model: bivariate_LMM
+
+  primary_model:
+    kinship: GRM
+    fixed_covariates:
+      - cross_membership
+
+  sensitivity_model:
+    kinship: GRM
+    fixed_covariates: []
+
+  uncertainty:
+    leave_one_out_influence: true
+    parametric_bootstrap: true
+    null_covariance_bootstrap: true
+
+  bootstrap:
+    fitted_model_replicates: 500
+    null_model_replicates: 500
+
+  null_hypothesis:
+    genetic_covariance: 0.0
+
+  primary_test:
+    statistic: genetic_covariance
+    alternative: two_sided
+
+# Reproducibility / executables
+
+reproducibility:
+  random_seed_global: 20260807
+  fail_on_missing_input: true
+  fail_on_duplicate_sample_ids: true
+  fail_on_sample_order_mismatch: true
+  write_parameter_snapshot: true
+  write_input_audits: true
+
+tools:
+  python_executable: python3
+  plink_executable: plink1.9
+  gemma_executable: gemma
+
+docker:
+  project_mount: /workspace/Leaf2Loci
+
+# Supplementary S1 — Significant SNP catalogue
+
+snp_catalogue:
+  results_root: results
+  model: primary_grm_cross
+  output_subdir: snp_catalogue
+  output_filename: supplementary_S1_significant_SNPs.csv
+  audit_filename: supplementary_S1_audit.json
+
+# Publication runner settings (consumed by the unified runner).
+release:
+  output_root: results/reproduction
+  expected_raw_genotype_samples: 178
+  expected_mapping_samples: 175
+  expected_final_markers: 15919
+  expected_cross_counts:
+    Focus_x_IPZ24727: 104
+    Sunshine_x_IPZ24727: 71
+  expected_image_genotypes: 204
+  expected_patches: 7094
+  expected_leaves: 1110
+  expected_training_genotypes: 30
+  expected_training_leaves: 156
+  alias_source: archive
+  expected_manuscript_tables: 23
+  expected_supplementary_files: 5
+
+inference:
+  encoder: convnext_tiny
+  task: multiclass
+  checkpoint_filename: final_model_multiclass_checkpoint_55.pth
+  batch_size: 16
+  num_workers: 0
+  seed: 42
+
+execution:
+  gemma_threads: 4
+  bootstrap_workers: 16
+  bootstrap_seed: 20260908

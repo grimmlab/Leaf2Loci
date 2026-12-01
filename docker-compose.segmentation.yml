@@ -1,0 +1,4 @@
+services:
+  leaf2loci:
+    volumes:
+      - ./external/BarleyDiseaseSegmentation:/workspace/Leaf2Loci/external/BarleyDiseaseSegmentation:ro

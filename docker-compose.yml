@@ -1,0 +1,19 @@
+services:
+  leaf2loci:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: leaf2loci:gwas
+    working_dir: /workspace/Leaf2Loci
+    stdin_open: true
+    tty: true
+    environment:
+      HOME: /tmp
+      MPLBACKEND: Agg
+      MPLCONFIGDIR: /tmp/matplotlib
+    volumes:
+      - ./data:/workspace/Leaf2Loci/data:ro
+      - ./results:/workspace/Leaf2Loci/results
+      - ./config.yaml:/workspace/Leaf2Loci/config.yaml:ro
+      - ./scripts:/workspace/Leaf2Loci/scripts:ro
+      - ./run_pipeline.py:/workspace/Leaf2Loci/run_pipeline.py:ro

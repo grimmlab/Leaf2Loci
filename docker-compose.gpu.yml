@@ -1,0 +1,12 @@
+# Compatible NVIDIA GPU reservation for Docker Compose V2.
+# Requires an NVIDIA GPU, working host driver, and NVIDIA Container Toolkit.
+# Kept separate from the CPU-default configuration.
+services:
+  leaf2loci:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
