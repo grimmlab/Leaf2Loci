@@ -113,4 +113,10 @@ The archived GEMMA files under `results/13_snp_heritability/` and `results/14_ge
 
 When using Leaf2Loci, please cite the accompanying manuscript, this repository and the image/model dataset as applicable: [Mendeley Data, DOI: 10.17632/sm74jynp22.1](https://doi.org/10.17632/sm74jynp22.1).
 
-Third-party resources remain subject to their respective licensing terms.
+## License
+
+The Leaf2Loci source code is released under the
+[MIT License](LICENSE).
+
+Research datasets and third-party resources remain
+subject to their respective licensing terms.
