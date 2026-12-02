@@ -52,6 +52,21 @@ OUTPUTS = dict(zip(STAGES, (
 )))
 
 
+# Published GEMMA outputs reused only in phenotype-based fast reproduction.
+# Paths are relative to the repository's results/ directory.
+FAST_FILES = {
+    '13': ('13_snp_heritability/snp_heritability_summary.csv',
+           '13_snp_heritability/gemma_inputs/barley_gemma.fam'),
+    '14': ('14_genetic_correlation/genetic_correlations_pairwise.csv',),
+    '14b': ('14_genetic_correlation/jackknife/jackknife_summary.csv',
+            '14_genetic_correlation/jackknife/jackknife_all_results.csv'),
+    '14c': ('14_genetic_correlation/parametric_bootstrap/bootstrap_summary.csv',
+            '14_genetic_correlation/parametric_bootstrap/bootstrap_all_results.csv'),
+    '14d': ('14_genetic_correlation/null_bootstrap/null_bootstrap_summary.csv',
+            '14_genetic_correlation/null_bootstrap/null_bootstrap_all_results.csv'),
+}
+
+
 def require(condition, message):
     if not condition:
         raise RuntimeError(message)
@@ -86,6 +101,39 @@ def write_json(path, value):
     tmp = path.with_suffix('.tmp')
     tmp.write_text(json.dumps(value, indent=2) + '\n')
     tmp.replace(path)
+
+
+def validate_fast_files(stage, branch, expected_hashes):
+    for relative in FAST_FILES[stage]:
+        require(digest(branch / relative) == expected_hashes[relative],
+                f'Precomputed result changed: {branch / relative}')
+
+
+def reuse_fast_stage(stage, branch, expected_hashes, wanted):
+    import pandas as pd
+    # Never overwrite an existing output with different contents. Identical
+    # partial copies can safely be reused when resuming an interrupted run.
+    for relative in FAST_FILES[stage]:
+        source = ROOT / 'results' / relative
+        target = branch / relative
+        require(digest(source) == expected_hashes[relative],
+                f'Published result changed: {source}')
+        if target.exists():
+            require(digest(target) == expected_hashes[relative],
+                    f'Conflicting output: {target}; inspect and move it aside')
+        else:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            temporary = target.with_name(target.name + '.fast.tmp')
+            shutil.copyfile(source, temporary)
+            require(digest(temporary) == expected_hashes[relative],
+                    f'Copy checksum mismatch: {source}')
+            temporary.replace(target)
+    validate_fast_files(stage, branch, expected_hashes)
+    if stage == '13':
+        fam = pd.read_csv(branch / FAST_FILES['13'][1], sep=r'\s+',
+                          header=None, dtype=str)
+        require(fam.shape[1] >= 2 and fam[1].is_unique and set(fam[1]) == wanted,
+                'Published GEMMA sample IDs differ from the analysis population')
 
 
 def script_for(stage):
@@ -176,10 +224,14 @@ def validate_stage(stage, branch, release, wanted, reps):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--mode', required=True, choices=['phenotypes','stitched','patches'])
+    parser.add_argument('--fast', action='store_true',
+                        help='Reuse published GEMMA outputs (phenotypes mode only)')
     parser.add_argument('--dry-run', action='store_true')
     parser.add_argument('--resume', action='store_true')
     parser.add_argument('--until-step', choices=['phenotyping',*STAGES], default='16b')
     args = parser.parse_args()
+    if args.fast and args.mode != 'phenotypes':
+        parser.error('--fast is only available with --mode phenotypes')
     import pandas as pd
     import yaml
     import pipeline_utils as u
@@ -245,8 +297,18 @@ def main():
     fingerprint={'mode':args.mode,'inputs':{k:digest(v) for k,v in inputs.items()},'scripts':{k:digest(v) for k,v in scripts.items()},'image_sha256':image_hash,'segmentation_code_sha256':model_hash,'sample_ids':sorted(wanted)}
     order=list(STAGES)
     selected=[] if args.until_step=='phenotyping' else order[:order.index(args.until_step)+1]
+    fast_hashes = {}
+    if args.fast:
+        fast_hashes = {relative: digest(ROOT / 'results' / relative)
+                       for paths in FAST_FILES.values() for relative in paths}
+        fingerprint['fast'] = True
+        fingerprint['precomputed_sha256'] = fast_hashes
+        # No release-time input checksums are supplied with the archive.
+        # Sample identity and file integrity checks do not prove numerical
+        # equivalence to the original GEMMA inputs.
+        print('FAST: use only the original publication genotype and phenotype inputs.', flush=True)
     for tool in ('plink','gemma'):
-        if selected and (tool=='plink' or '13' in selected):
+        if selected and (tool=='plink' or ('13' in selected and not args.fast)):
             require(shutil.which(conf['tools'][tool+'_executable']) is not None, f'Missing {tool}')
     print(f'Mode: {args.mode}\nOutput: {branch}\nLeaf phenotypes: {leaf}\nStages: {selected}', flush=True)
     manifest_file=branch/'manifest.json'
@@ -254,11 +316,15 @@ def main():
     if branch.exists():
         require(args.resume, 'Output directory exists; use --resume or move it aside')
         manifest=json.loads(file(manifest_file).read_text())
+        require(bool(manifest['fingerprint'].get('fast', False)) == args.fast,
+                'Fast/full run mismatch; move the existing output directory aside and start a fresh run')
         require(manifest['fingerprint']==fingerprint, 'Inputs or scripts changed; start a fresh run')
         require(yaml.safe_load(file(config_file).read_text())==snapshot, 'Run configuration changed')
     else:
         require(not args.resume, 'No existing run to resume')
         manifest={'fingerprint':fingerprint,'completed':[],'generated_leaf_sha256':None}
+    if args.fast:
+        manifest.setdefault('reused_stages', [])
     if args.dry_run:
         print('PASS: input and configuration preflight; no outputs written.')
         return
@@ -270,7 +336,9 @@ def main():
     env=os.environ.copy()
     env['PYTHONPATH'] = os.pathsep.join([str(ROOT/'scripts'), *([env['PYTHONPATH']] if env.get('PYTHONPATH') else [])])
     env.update(LEAF2LOCI_CONFIG=str(config_file), LEAF2LOCI_RESULTS_DIR=str(branch), LEAF2LOCI_IMAGES_DIR=str(path('images_data_dir')), MPLBACKEND='Agg')
-    def complete(stage):
+    def complete(stage, reused=False):
+        if reused:
+            manifest['reused_stages'].append(stage)
         manifest['completed'].append(stage)
         write_json(manifest_file,manifest)
         print('PASS:',stage,flush=True)
@@ -299,8 +367,19 @@ def main():
     for stage in selected:
         reps=bootstrap['fitted_model_replicates'] if stage=='14c' else bootstrap['null_model_replicates']
         if stage in manifest['completed']:
+            if args.fast and stage in FAST_FILES:
+                require(stage in manifest['reused_stages'], f'Missing reuse provenance: {stage}')
+                validate_fast_files(stage, branch, fast_hashes)
             validate_stage(stage,branch,release,wanted,reps)
             print('SKIP:',stage)
+            continue
+        if args.fast and stage in FAST_FILES:
+            reuse_fast_stage(stage, branch, fast_hashes, wanted)
+            validate_stage(stage, branch, release, wanted, reps)
+            message = f'REUSED: {stage} (published GEMMA results)'
+            (branch/'logs'/f'{stage}.log').write_text(message + '\n')
+            print(message, flush=True)
+            complete(stage, reused=True)
             continue
         out=branch/OUTPUTS[stage]
         require(not out.exists() or stage in {'14b','14c','14d'}, f'Partial output exists: {out}; inspect and move aside before resuming')
